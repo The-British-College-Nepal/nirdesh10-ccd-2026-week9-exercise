@@ -17,21 +17,35 @@ def calculate(a: float, b: float, op: str) -> float:
 
 
 def lambda_handler(event, context):
-    """
-    TODO (Step 2): Parse AWS API Gateway proxy events and return:
-    {
-        "statusCode": 200,
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps({"a": a, "b": b, "op": op, "result": result}),
-    }
-    Support:
-    1) GET query string parameters: event.get("queryStringParameters") -> {a, b, op}
-    2) POST JSON body: event.get("body") -> JSON string with {a, b, op}
-    3) GET path parameters: event.get("pathParameters") -> {op, a, b}
-    Return statusCode 400 with {"error": "..."} JSON on missing/invalid inputs or ValueError.
-    """
-    return {
-        "statusCode": 501,
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps({"error": "TODO: implement lambda_handler"}),
-    }
+    headers = {"Content-Type": "application/json"}
+    try:
+        params = {}
+        if event.get("queryStringParameters"):
+            params = event["queryStringParameters"]
+        elif event.get("body"):
+            params = json.loads(event["body"]) if isinstance(event["body"], str) else event["body"]
+        elif event.get("pathParameters"):
+            params = event["pathParameters"]
+
+        if not isinstance(params, dict) or not all(k in params and params[k] is not None for k in ("a", "b", "op")):
+            return {
+                "statusCode": 400,
+                "headers": headers,
+                "body": json.dumps({"error": "Missing required parameters: a, b, op"}),
+            }
+
+        a = float(params["a"])
+        b = float(params["b"])
+        op = str(params["op"])
+        result = calculate(a, b, op)
+        return {
+            "statusCode": 200,
+            "headers": headers,
+            "body": json.dumps({"a": a, "b": b, "op": op, "result": result}),
+        }
+    except (ValueError, TypeError, json.JSONDecodeError) as ex:
+        return {
+            "statusCode": 400,
+            "headers": headers,
+            "body": json.dumps({"error": str(ex)}),
+        }
